@@ -189,7 +189,10 @@ def _summarize_delta(node_name: str, delta: dict, state: dict) -> dict:
             "refusal_emitted": state.get("refusal_emitted", False),
         }
     if node_name == "verify":
+        result = state.get("verification_result")
         return {
+            "refusal_emitted": bool(state.get("refusal_emitted")),
+            "retrying": getattr(result, "action", None) == "regenerate",
             "citations_stripped": state.get("citations_stripped", 0),
             "regeneration_count": state.get("regeneration_count", 0),
         }

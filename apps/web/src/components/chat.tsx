@@ -361,7 +361,7 @@ function ResponseView({ response }: { response: ChatResponse }) {
             {response.retrieved_chunks.length} retrieved chunks
           </summary>
           <div className="mt-2 grid gap-2">
-            {response.retrieved_chunks.slice(0, 8).map((c) => (
+            {response.retrieved_chunks.map((c) => (
               <Card key={c.chunk_id} className="px-3 py-2 text-xs">
                 <div className="mb-1 flex items-center gap-2 font-mono text-[10px] text-muted-foreground">
                   <span>{c.chunk_id}</span>

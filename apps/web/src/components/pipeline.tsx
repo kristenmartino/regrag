@@ -65,10 +65,12 @@ function detailForStage(
       return s;
     }
     case "verify": {
+      if (summary.refusal_emitted) return "No cited answer returned";
+      if (summary.retrying) return "Revising the draft";
       const stripped = summary.citations_stripped as number | undefined;
       return stripped && stripped > 0
-        ? `${stripped} citations stripped`
-        : "all citations valid";
+        ? `${stripped} citation IDs removed`
+        : "Check complete";
     }
   }
 }

@@ -12,6 +12,7 @@ import time
 
 from .._anthropic import SYNTHESIS_MODEL, get_client, parse_json_response
 from ...retrieval.identifiers import primary_citation_accessions
+from ..coverage import order_sources, prompt_chunks
 from ..state import GraphState
 
 log = logging.getLogger(__name__)
@@ -71,7 +72,7 @@ def synthesize(state: GraphState) -> dict:
             "refusal_reason": "no_relevant_chunks",
         }
 
-    chunks_for_prompt = chunks[:MAX_CHUNKS_IN_PROMPT]
+    chunks_for_prompt = prompt_chunks(state, MAX_CHUNKS_IN_PROMPT)
     chunks_block = _format_chunks_for_prompt(chunks_for_prompt)
 
     regen_count = state.get("regeneration_count", 0)
@@ -79,8 +80,8 @@ def synthesize(state: GraphState) -> dict:
     if regen_count > 0:
         regen_note = (
             f"\nIMPORTANT: This is regeneration attempt #{regen_count}. The previous "
-            "draft cited chunk_ids that don't exist in the chunks above. Use ONLY "
-            "chunk_ids that appear verbatim in the CHUNKS section."
+            "draft failed verification. Use only direct evidence for the specific order "
+            "and copy the chunk IDs exactly. Omit unsupported claims."
         )
 
     anchor_note = _anchor_note(
@@ -88,6 +89,16 @@ def synthesize(state: GraphState) -> dict:
         state.get("anchored_roles") or {},
         chunks_for_prompt,
     )
+
+    requested = list(order_sources(state))
+    if len(requested) > 1:
+        anchor_note += (
+            "\nCompare these requested orders separately: " + ", ".join(requested)
+            + ". Write one short sentence per order, naming it explicitly and citing "
+            "its own primary text. Focus on the comparison the user requested. "
+            "Do not substitute a rehearing or unrelated background. Omit unsupported "
+            "orders rather than guessing. The interface will flag missing sources.\n"
+        )
 
     system = SYSTEM_PROMPT_TEMPLATE.format(
         chunks_block=chunks_block, regen_note=regen_note, anchor_note=anchor_note

@@ -28,6 +28,7 @@ from dataclasses import replace
 from ...verification.citations import verify_citations
 from ...verification.scope import check_accession_scope
 from ...verification.substantive import check_substantive_support
+from ..coverage import missing_orders
 from ..state import GraphState, RefusalReason, VerificationResult
 
 log = logging.getLogger(__name__)
@@ -206,12 +207,18 @@ def verify(state: GraphState) -> dict:
         return {**update, **_verification_refusal(
             state, reason="verification_unrecoverable", message=_REFUSAL_UNRECOVERABLE, t0=t0)}
 
+    missing = missing_orders(state, final_text)
+    if missing:
+        final_text += ("\n\nPartial comparison. No direct citation survived verification for "
+                       + ", ".join("Order " + order for order in missing) + ".")
     update["final_answer"] = final_text
     return update
 
 
 def regenerate_or_finalize(state: GraphState) -> str:
     """Conditional edge selector: returns the next node name."""
+    if state.get("refusal_emitted"):
+        return "finalize"
     result = state.get("verification_result")
     if result is None:
         return "finalize"
