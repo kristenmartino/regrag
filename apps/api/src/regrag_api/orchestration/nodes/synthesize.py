@@ -52,7 +52,7 @@ For an answer:
 {{"refused": false, "answer": "Order 2222 requires each RTO/ISO to revise its tariff [[20200917-3084:c0111]]. The compliance deadline is 270 days after Federal Register publication [[20200917-3084:c0166]]."}}
 
 For a refusal:
-{{"refused": true, "refusal_reason": "The retrieved chunks address Order 841 storage participation, not the residential rooftop solar permitting that the question asks about."}}
+{{"refused": true, "refusal_reason": "The retrieved passages do not provide enough evidence to answer this question."}}
 
 CHUNKS:
 {chunks_block}
@@ -166,7 +166,10 @@ def synthesize(state: GraphState) -> dict:
             "synthesize_prompt": system,
             "refusal_emitted": True,
             "refusal_reason": "llm_refusal",
-            "final_answer": parsed.get("refusal_reason") or "Unable to answer from the corpus.",
+            # Refusal explanations skip citation verification. Keep the raw
+            # rationale for audit, but do not publish claims from that draft.
+            "final_answer": "I couldn't find enough evidence in the retrieved FERC passages "
+                            "to answer this question. Try naming an order or narrowing the topic.",
             "timings": timings,
             "model_ids_used": model_ids,
             "token_counts": token_counts,
