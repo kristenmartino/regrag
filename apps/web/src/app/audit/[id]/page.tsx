@@ -10,7 +10,7 @@ import { Card } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
-import { AuditAuthError, AuditRowDetail, fetchAuditDetail } from "@/lib/api";
+import { getAuditToken, setAuditToken, AuditAuthError, AuditRowDetail, fetchAuditDetail } from "@/lib/api";
 
 export default function AuditDetailPage({
   params,
@@ -20,7 +20,7 @@ export default function AuditDetailPage({
   const { id } = use(params);
   const [row, setRow] = useState<AuditRowDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [auth, setAuth] = useState<{ needed: boolean; disabled: boolean }>({
+  const [auth, setAuth] = useState<{ needed: boolean; disabled: boolean; rejected?: boolean }>({
     needed: false,
     disabled: false,
   });
@@ -38,8 +38,11 @@ export default function AuditDetailPage({
       .catch((e) => {
         if (cancelled) return;
         if (e instanceof AuditAuthError) {
-          setAuth({ needed: true, disabled: e.status === 403 });
+          const rejected = e.status === 401 && Boolean(getAuditToken());
+          if (rejected) setAuditToken(null);
+          setAuth({ needed: true, disabled: e.status === 403, rejected });
         } else {
+          setAuth({ needed: false, disabled: false });
           setError(e instanceof Error ? e.message : String(e));
         }
       });
@@ -70,7 +73,12 @@ export default function AuditDetailPage({
           {auth.needed ? (
             <AuditGate
               disabled={auth.disabled}
-              onUnlock={() => setReloadKey((k) => k + 1)}
+              rejected={auth.rejected}
+              onUnlock={() => {
+                setAuth({ needed: false, disabled: false });
+                setError(null);
+                setReloadKey((k) => k + 1);
+              }}
             />
           ) : error ? (
             <Card className="border-destructive bg-destructive/10 px-4 py-3 text-sm text-destructive">
@@ -191,8 +199,8 @@ function DetailContent({ row }: { row: AuditRowDetail }) {
                   )}
                 </div>
                 <p className="whitespace-pre-wrap leading-relaxed text-muted-foreground">
-                  {c.chunk_text.slice(0, 800)}
-                  {c.chunk_text.length > 800 ? "…" : ""}
+                  {c.chunk_text?.slice(0, 800) || "Passage text unavailable."}
+                  {(c.chunk_text?.length ?? 0) > 800 ? "…" : ""}
                 </p>
               </Card>
             ))}
@@ -206,9 +214,11 @@ function DetailContent({ row }: { row: AuditRowDetail }) {
           <summary className="cursor-pointer text-sm font-medium">
             Prompt sent to {row.model_id}
           </summary>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Truncated at 8 KB (full prompt includes all retrieved chunks; original may be larger).
-          </p>
+          {/\[\.\.\.truncated; original was \d+ (?:bytes|characters)\]$/.test(row.prompt_sent) && (
+            <p className="mt-1 text-xs text-muted-foreground">
+              The saved prompt is shorter than the original.
+            </p>
+          )}
           <pre className="mt-2 max-h-[40rem] overflow-auto rounded bg-muted/50 p-3 text-[11px] leading-relaxed">
             {row.prompt_sent}
           </pre>

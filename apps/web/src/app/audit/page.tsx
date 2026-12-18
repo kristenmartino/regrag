@@ -8,14 +8,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { AuditAuthError, AuditRowSummary, fetchAuditList } from "@/lib/api";
+import { getAuditToken, setAuditToken, AuditAuthError, AuditRowSummary, fetchAuditList } from "@/lib/api";
 
 type Filter = "all" | "demo" | "eval-runner";
 
 export default function AuditListPage() {
   const [rows, setRows] = useState<AuditRowSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [auth, setAuth] = useState<{ needed: boolean; disabled: boolean }>({
+  const [auth, setAuth] = useState<{ needed: boolean; disabled: boolean; rejected?: boolean }>({
     needed: false,
     disabled: false,
   });
@@ -27,7 +27,7 @@ export default function AuditListPage() {
     const opts =
       filter === "eval-runner"
         ? { user_id: "eval-runner", limit: 50 }
-        : { limit: 50 };
+        : { limit: 50, demo_only: filter === "demo" };
     fetchAuditList(opts)
       .then((r) => {
         if (cancelled) return;
@@ -38,8 +38,11 @@ export default function AuditListPage() {
       .catch((e) => {
         if (cancelled) return;
         if (e instanceof AuditAuthError) {
-          setAuth({ needed: true, disabled: e.status === 403 });
+          const rejected = e.status === 401 && Boolean(getAuditToken());
+          if (rejected) setAuditToken(null);
+          setAuth({ needed: true, disabled: e.status === 403, rejected });
         } else {
+          setAuth({ needed: false, disabled: false });
           setError(e instanceof Error ? e.message : String(e));
         }
       });
@@ -73,10 +76,17 @@ export default function AuditListPage() {
           {(["all", "demo", "eval-runner"] as Filter[]).map((f) => (
             <Button
               key={f}
+              disabled={auth.needed}
+              aria-pressed={filter === f}
               variant={filter === f ? "default" : "outline"}
               size="sm"
               className="h-7 text-xs"
-              onClick={() => setFilter(f)}
+              onClick={() => {
+                if (f === filter) return;
+                setRows(null);
+                setError(null);
+                setFilter(f);
+              }}
             >
               {f}
             </Button>
@@ -89,7 +99,12 @@ export default function AuditListPage() {
           {auth.needed ? (
             <AuditGate
               disabled={auth.disabled}
-              onUnlock={() => setReloadKey((k) => k + 1)}
+              rejected={auth.rejected}
+              onUnlock={() => {
+                setAuth({ needed: false, disabled: false });
+                setError(null);
+                setReloadKey((k) => k + 1);
+              }}
             />
           ) : error ? (
             <Card className="border-destructive bg-destructive/10 px-4 py-3 text-sm text-destructive">
@@ -104,10 +119,10 @@ export default function AuditListPage() {
             </div>
           ) : rows.length === 0 ? (
             <Card className="px-6 py-8 text-center text-sm text-muted-foreground">
-              No audit rows yet. Ask a question on the chat page and refresh.
+              {filter === "all" ? "No audit rows yet. Ask a question on the chat page and refresh." : "No records match this filter."}
             </Card>
           ) : (
-            <div className="overflow-hidden rounded-lg border">
+            <div className="overflow-x-auto rounded-lg border">
               <table className="w-full text-sm">
                 <thead className="bg-muted/50 text-xs uppercase tracking-wider text-muted-foreground">
                   <tr>

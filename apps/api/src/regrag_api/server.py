@@ -227,11 +227,16 @@ def _get_audit_conn() -> psycopg.Connection:
 @app.get("/audit", response_model=list[AuditRowSummary], dependencies=[Depends(audit_auth), Depends(audit_limit)])
 def audit_list(
     limit: int = Query(default=50, ge=1, le=200),
+    demo_only: bool = Query(default=False, description="Only anonymous demo requests"),
     user_id: str | None = Query(default=None, description="Filter by user_id (e.g. 'eval-runner')"),
 ):
     """Recent query_log rows, newest first. Compact summary per row."""
     where_clauses = []
     params: list[Any] = []
+    if demo_only and user_id is not None:
+        raise HTTPException(status_code=400, detail="Choose either demo_only or user_id")
+    if demo_only:
+        where_clauses.append("user_id IS NULL")
     if user_id is not None:
         where_clauses.append("user_id = %s")
         params.append(user_id)

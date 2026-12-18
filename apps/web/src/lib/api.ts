@@ -167,7 +167,7 @@ export type AuditChunk = {
   accession_number: string;
   section_heading: string | null;
   paragraph_range: string | null;
-  chunk_text: string;
+  chunk_text: string | null;
   parent_chunk_id: string | null;
 };
 
@@ -227,10 +227,11 @@ function auditHeaders(): Record<string, string> {
 }
 
 export async function fetchAuditList(
-  opts: { limit?: number; user_id?: string } = {},
+  opts: { limit?: number; user_id?: string; demo_only?: boolean } = {},
 ): Promise<AuditRowSummary[]> {
   const params = new URLSearchParams();
   if (opts.limit) params.set("limit", String(opts.limit));
+  if (opts.demo_only) params.set("demo_only", "true");
   if (opts.user_id) params.set("user_id", opts.user_id);
   const qs = params.toString() ? `?${params}` : "";
   const res = await fetch(`${API_BASE}/audit${qs}`, {
@@ -249,8 +250,7 @@ export async function fetchAuditDetail(query_id: string): Promise<AuditRowDetail
   });
   if (res.status === 401 || res.status === 403) throw new AuditAuthError(res.status);
   if (!res.ok) {
-    const body = await res.text();
-    throw new Error(`GET /audit/${query_id} ${res.status}: ${body.slice(0, 200)}`);
+    throw new Error(res.status === 404 ? "Query record not found." : "Could not load this record. Try again.");
   }
   return (await res.json()) as AuditRowDetail;
 }

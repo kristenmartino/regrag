@@ -26,10 +26,10 @@ from ..orchestration.state import GraphState
 
 log = logging.getLogger(__name__)
 
-# Cap stored prompt at this many bytes — synthesis prompts include all retrieved
+# Cap stored prompt at this many characters — synthesis prompts include all retrieved
 # chunks and can be 10-30 KB. The model_id and answer are the audit-load-bearing
 # fields; the prompt is here for replay debugging, not legal evidence.
-MAX_PROMPT_BYTES = 8 * 1024
+MAX_PROMPT_CHARS = 8 * 1024
 
 
 def write_query_log(state: GraphState, *, conn: psycopg.Connection | None = None) -> str | None:
@@ -81,8 +81,8 @@ def _build_row(state: GraphState, query_id: uuid.UUID) -> dict[str, Any]:
     chunks = state.get("retrieved_chunks") or []
 
     prompt = state.get("synthesize_prompt") or ""
-    if len(prompt) > MAX_PROMPT_BYTES:
-        prompt = prompt[:MAX_PROMPT_BYTES] + f"\n\n[...truncated; original was {len(prompt)} bytes]"
+    if len(prompt) > MAX_PROMPT_CHARS:
+        prompt = prompt[:MAX_PROMPT_CHARS] + f"\n\n[...truncated; original was {len(prompt)} characters]"
 
     # If the synthesizer never ran (pre-gen refusal), use a placeholder. The
     # schema declares prompt_sent and model_id NOT NULL.

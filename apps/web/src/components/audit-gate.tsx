@@ -14,9 +14,11 @@ import { setAuditToken } from "@/lib/api";
  */
 export function AuditGate({
   disabled,
+  rejected,
   onUnlock,
 }: {
   disabled?: boolean;
+  rejected?: boolean;
   onUnlock: () => void;
 }) {
   const [token, setToken] = useState("");
@@ -26,6 +28,7 @@ export function AuditGate({
     const trimmed = token.trim();
     if (!trimmed) return;
     setAuditToken(trimmed);
+    setToken("");
     onUnlock();
   }
 
@@ -40,6 +43,11 @@ export function AuditGate({
         </p>
         {!disabled && (
           <form onSubmit={submit} className="mt-4 space-y-3">
+            {rejected && (
+              <p role="alert" className="text-sm text-destructive">
+                The audit token was not accepted. Check it and try again.
+              </p>
+            )}
             <input
               type="password"
               autoFocus
